@@ -13,3 +13,4 @@ class User(Base, BaseModel):
     password_hash = Column(String, nullable=False)
     full_name = Column(String)
     role = Column(Enum(UserRole), default=UserRole.USER)
+    profile_picture_url = Column(String, nullable=True)  # Add this line

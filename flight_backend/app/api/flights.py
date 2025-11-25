@@ -14,6 +14,8 @@ from app.core.rate_limit_config import (
     FLIGHTS_DETAIL_RATE_LIMIT
 )
 from app.core.rate_limiter import limiter
+from app.core.aviationstack_client import search_flights
+from app.core.cache import get_cached_flight_search, cache_flight_search
 
 router = APIRouter()
 
@@ -62,7 +64,7 @@ MOCK_FLIGHTS = [
 
 @router.get("/search", response_model=FlightListResponse)
 @limiter.limit(FLIGHTS_SEARCH_RATE_LIMIT)
-def search_flights(
+def search_flights_endpoint(
     request: Request,
     origin: str = Query(..., description="Origin airport code"),
     destination: str = Query(..., description="Destination airport code"),
@@ -70,13 +72,66 @@ def search_flights(
     db: Session = Depends(get_db)
 ):
     """Search for flights between origin and destination on a specific date."""
-    # In a real implementation, this would query a flight database or external API
-    # For now, we'll return mock data
+    # Create cache key
+    cache_params = {
+        "origin": origin,
+        "destination": destination,
+        "date": date
+    }
+    
+    # Check cache first
+    cached_result = get_cached_flight_search(cache_params)
+    if cached_result:
+        return cached_result
+    
+    try:
+        # Try to get from AviationStack API
+        aviationstack_result = search_flights(origin, destination, date)
+        
+        if "data" in aviationstack_result and aviationstack_result["data"]:
+            # Convert AviationStack format to our format
+            flights = []
+            for flight_data in aviationstack_result["data"]:
+                # Extract flight information
+                departure = flight_data.get("departure", {})
+                arrival = flight_data.get("arrival", {})
+                airline = flight_data.get("airline", {})
+                flight_info = flight_data.get("flight", {})
+                
+                # Convert to our schema
+                flight_response = {
+                    "id": flight_data.get("flight_id", flight_info.get("iata", "")),
+                    "flight_number": flight_info.get("iata", flight_info.get("number", "")),
+                    "airline": airline.get("name", ""),
+                    "departure_airport": departure.get("iata", ""),
+                    "arrival_airport": arrival.get("iata", ""),
+                    "departure_time": departure.get("scheduled", ""),
+                    "arrival_time": arrival.get("scheduled", ""),
+                    "duration": flight_data.get("flight_duration", 0),
+                    "price": 0.0,  # Price not available in free plan
+                    "currency": "USD",
+                    "stops": 0  # Stops not available in free plan
+                }
+                flights.append(flight_response)
+            
+            result = {"flights": flights}
+            
+            # Cache the result for 10 minutes
+            cache_flight_search(cache_params, result, ttl=600)
+            return result
+    except Exception as e:
+        print(f"Error fetching flights from AviationStack: {e}")
+    
+    # Fallback to mock data if AviationStack fails
     filtered_flights = [flight for flight in MOCK_FLIGHTS 
                        if flight["departure_airport"] == origin 
                        and flight["arrival_airport"] == destination]
     
-    return {"flights": filtered_flights}
+    result = {"flights": filtered_flights}
+    
+    # Cache the result for 10 minutes
+    cache_flight_search(cache_params, result, ttl=600)
+    return result
 
 @router.get("/{flight_id}", response_model=FlightResponse)
 @limiter.limit(FLIGHTS_DETAIL_RATE_LIMIT)

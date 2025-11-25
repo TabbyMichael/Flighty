@@ -35,3 +35,5 @@ class SignupRequested extends AuthEvent {
 }
 
 class RefreshTokenRequested extends AuthEvent {}
+
+class LoadUserProfile extends AuthEvent {} // Add this line

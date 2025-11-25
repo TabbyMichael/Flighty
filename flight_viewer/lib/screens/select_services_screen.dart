@@ -129,7 +129,7 @@ class _SelectServicesBody extends StatelessWidget {
                             context: context,
                             page: PassengerDetailsScreen(
                               flight: flight,
-                              totalCost: loadedState.totalCost,
+                              totalCost: flight.price + loadedState.totalCost,
                               selections: loadedState.selectedQuantities,
                             ),
                             message: 'Preparing passenger details...',

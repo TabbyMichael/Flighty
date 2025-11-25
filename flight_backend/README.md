@@ -171,10 +171,10 @@ For production deployment, consider:
 
 Create a `.env` file with the following variables (see `.env.example` for a template):
 ```
-DATABASE_URL=postgresql://user:password@localhost:5432/flightdb
+DATABASE_URL
 POSTGRES_DB=flightdb
 POSTGRES_USER=user
-POSTGRES_PASSWORD=password
+POSTGRES_PASSWORD
 REDIS_URL=redis://localhost:6379/0
 AVIATIONSTACK_KEY=your_aviationstack_api_key
 OPENSKY_USER=your_opensky_username
