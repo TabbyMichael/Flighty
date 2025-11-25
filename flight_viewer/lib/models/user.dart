@@ -1,16 +1,19 @@
 class User {
   final String email;
   final String? fullName;
+  final String? profilePictureUrl;
 
   User({
     required this.email,
     this.fullName,
+    this.profilePictureUrl,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       email: json['email'],
       fullName: json['full_name'],
+      profilePictureUrl: json['profile_picture_url'],
     );
   }
 
@@ -18,6 +21,7 @@ class User {
     return {
       'email': email,
       'full_name': fullName,
+      'profile_picture_url': profilePictureUrl,
     };
   }
 }

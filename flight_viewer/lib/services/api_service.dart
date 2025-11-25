@@ -83,17 +83,56 @@ class ApiService {
       final Uri uri = Uri.parse('$baseUrl/flights/search').replace(queryParameters: queryParams);
       final response = await http.get(uri);
       
+      // Handle redirect
+      if (response.statusCode == 307) {
+        final location = response.headers['location'];
+        if (location != null) {
+          print('Following redirect to: $location');
+          final redirectResponse = await http.get(Uri.parse(location));
+          
+          if (redirectResponse.statusCode == 200) {
+            if (redirectResponse.body.isEmpty) {
+              return [];
+            }
+            
+            try {
+              final Map<String, dynamic> data = json.decode(redirectResponse.body);
+              final List<dynamic> flightsJson = data['flights'] ?? [];
+              return flightsJson.map((json) => Flight.fromJson(json)).toList();
+            } catch (e) {
+              _hapticsService.error();
+              throw Exception('Failed to parse flight data: ${e.toString()}');
+            }
+          } else {
+            _hapticsService.error();
+            throw Exception('Failed to search flights: ${redirectResponse.statusCode}');
+          }
+        } else {
+          _hapticsService.error();
+          throw Exception('Redirect received but no location header provided');
+        }
+      }
+      
       if (response.statusCode == 200) {
-        final Map<String, dynamic> data = json.decode(response.body);
-        final List<dynamic> flightsJson = data['flights'] ?? [];
-        return flightsJson.map((json) => Flight.fromJson(json)).toList();
+        if (response.body.isEmpty) {
+          return [];
+        }
+        
+        try {
+          final Map<String, dynamic> data = json.decode(response.body);
+          final List<dynamic> flightsJson = data['flights'] ?? [];
+          return flightsJson.map((json) => Flight.fromJson(json)).toList();
+        } catch (e) {
+          _hapticsService.error();
+          throw Exception('Failed to parse flight data: ${e.toString()}');
+        }
       } else {
         _hapticsService.error();
         throw Exception('Failed to search flights: ${response.statusCode}');
       }
     } catch (e) {
       _hapticsService.error();
-      throw Exception('Failed to search flights: $e');
+      throw Exception('Failed to search flights: ${e.toString()}');
     }
   }
 
@@ -149,7 +188,7 @@ class ApiService {
     try {
       print('Creating booking with flight ID: $flightId');
       final response = await http.post(
-        Uri.parse('$baseUrl/bookings'),
+        Uri.parse('$baseUrl/bookings/'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'flight_id': flightId,
@@ -168,7 +207,65 @@ class ApiService {
       print('Booking response status: ${response.statusCode}');
       print('Response body: ${response.body}');
       
+      // Handle redirect
+      if (response.statusCode == 307) {
+        final location = response.headers['location'];
+        if (location != null) {
+          print('Following redirect to: $location');
+          // Make a new request to the redirected URL
+          final redirectResponse = await http.post(
+            Uri.parse(location),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode({
+              'flight_id': flightId,
+              'passenger': {
+                'first_name': firstName,
+                'last_name': lastName,
+                'passport': passport,
+                'email': email,
+              },
+              'extras': extras,
+              'total_price': totalCost,
+              'currency': 'USD',
+            }),
+          );
+          
+          print('Redirect response status: ${redirectResponse.statusCode}');
+          print('Redirect response body: ${redirectResponse.body}');
+          
+          if (redirectResponse.statusCode == 200 || redirectResponse.statusCode == 201) {
+            if (redirectResponse.body.isEmpty) {
+              throw Exception('Empty response from server');
+            }
+            final Map<String, dynamic> responseData = json.decode(redirectResponse.body);
+            _hapticsService.success();
+            
+            // Add default values for new required fields
+            final bookingData = responseData as Map<String, dynamic>;
+            bookingData['pnr'] = bookingData['pnr'] ?? 'ABC123';
+            bookingData['status'] = bookingData['status'] ?? 'confirmed';
+            
+            return Booking.fromJson(bookingData);
+          } else {
+            if (redirectResponse.body.isNotEmpty) {
+              final errorData = json.decode(redirectResponse.body);
+              _hapticsService.error();
+              throw Exception('Failed to create booking: ${errorData['detail'] ?? redirectResponse.statusCode}');
+            } else {
+              _hapticsService.error();
+              throw Exception('Failed to create booking: ${redirectResponse.statusCode}');
+            }
+          }
+        } else {
+          _hapticsService.error();
+          throw Exception('Redirect received but no location header provided');
+        }
+      }
+      
       if (response.statusCode == 200 || response.statusCode == 201) {
+        if (response.body.isEmpty) {
+          throw Exception('Empty response from server');
+        }
         final Map<String, dynamic> responseData = json.decode(response.body);
         _hapticsService.success();
         
@@ -179,9 +276,14 @@ class ApiService {
         
         return Booking.fromJson(bookingData);
       } else {
-        final errorData = json.decode(response.body);
-        _hapticsService.error();
-        throw Exception('Failed to create booking: ${errorData['detail'] ?? response.statusCode}');
+        if (response.body.isNotEmpty) {
+          final errorData = json.decode(response.body);
+          _hapticsService.error();
+          throw Exception('Failed to create booking: ${errorData['detail'] ?? response.statusCode}');
+        } else {
+          _hapticsService.error();
+          throw Exception('Failed to create booking: ${response.statusCode}');
+        }
       }
     } catch (e) {
       _hapticsService.error();
@@ -194,7 +296,7 @@ class ApiService {
     try {
       print('Fetching bookings for email: $email');
       final response = await http.get(
-        Uri.parse('$baseUrl/bookings').replace(
+        Uri.parse('$baseUrl/bookings/').replace(
           queryParameters: {'email': email},
         ),
       );
@@ -203,6 +305,9 @@ class ApiService {
       print('Response body: ${response.body}');
       
       if (response.statusCode == 200) {
+        if (response.body.isEmpty) {
+          return [];
+        }
         final Map<String, dynamic> responseBody = json.decode(response.body);
         final List<dynamic> bookingsList = responseBody['bookings'] ?? [];
         
@@ -226,7 +331,51 @@ class ApiService {
     }
   }
   
-  // Auth methods
+  // Add method to fetch airports
+  Future<List<dynamic>> fetchAirports() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/airports'));
+      
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(response.body);
+        return data['airports'] ?? [];
+      } else {
+        _hapticsService.error();
+        throw Exception('Failed to load airports: ${response.statusCode}');
+      }
+    } catch (e) {
+      _hapticsService.error();
+      throw Exception('Failed to fetch airports: $e');
+      }
+  }
+  
+  // Add method to search for airports by query
+  Future<List<dynamic>> searchAirports(String query) async {
+    try {
+      // For now, we'll fetch all airports and filter client-side
+      // In a real implementation, this would be a proper search endpoint
+      final airports = await fetchAirports();
+      if (query.isEmpty) return airports;
+      
+      // Filter airports based on query (case insensitive)
+      return airports.where((airport) {
+        final iata = (airport['iata'] as String?)?.toLowerCase() ?? '';
+        final name = (airport['name'] as String?)?.toLowerCase() ?? '';
+        final city = (airport['city'] as String?)?.toLowerCase() ?? '';
+        final country = (airport['country'] as String?)?.toLowerCase() ?? '';
+        
+        final lowerQuery = query.toLowerCase();
+        return iata.contains(lowerQuery) || 
+               name.contains(lowerQuery) || 
+               city.contains(lowerQuery) || 
+               country.contains(lowerQuery);
+      }).toList();
+    } catch (e) {
+      _hapticsService.error();
+      throw Exception('Failed to search airports: $e');
+    }
+  }
+  
   Future<AuthResponse> login(String email, String password) async {
     try {
       final response = await http.post(
@@ -277,6 +426,32 @@ class ApiService {
     } catch (e) {
       _hapticsService.error();
       throw Exception('Failed to signup: $e');
+    }
+  }
+  
+  // Add method to get user profile
+  Future<User> getUserProfile(String token) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/auth/profile'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      );
+      
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(response.body);
+        _hapticsService.success();
+        return User.fromJson(data);
+      } else {
+        _hapticsService.error();
+        final errorData = json.decode(response.body);
+        throw Exception(errorData['detail'] ?? 'Failed to fetch profile');
+      }
+    } catch (e) {
+      _hapticsService.error();
+      throw Exception('Failed to fetch profile: $e');
     }
   }
 }

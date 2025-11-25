@@ -13,8 +13,7 @@ import '../blocs/theme/theme_event.dart';
 import '../blocs/theme/theme_state.dart';
 import '../widgets/custom_loader.dart';
 import '../services/haptics_service.dart';
-
-
+import 'main_tab_screen.dart';
 
 class ReviewPayScreen extends StatelessWidget {
   final Flight flight;
@@ -107,7 +106,36 @@ class _ReviewPayBody extends StatelessWidget {
       ),
       body: BlocBuilder<ExtraServiceBloc, ExtraServiceState>(
         builder: (context, extraState) {
-          return BlocBuilder<BookingBloc, BookingState>(
+          return BlocConsumer<BookingBloc, BookingState>(
+            listener: (context, bookingState) {
+              // Handle successful booking creation
+              if (bookingState is BookingLoaded && bookingState.bookings.isNotEmpty) {
+                // Navigate to MainTabScreen after successful booking
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (context) => const MainTabScreen()),
+                  (route) => false,
+                );
+                
+                // Show a success message
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Booking confirmed successfully!'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+              
+              // Handle booking errors
+              if (bookingState is BookingError) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Booking failed: ${bookingState.message}'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
             builder: (context, bookingState) {
               // Calculate extras cost (total - flight price)
               final extrasCost = totalCost - flight.price;
@@ -122,7 +150,13 @@ class _ReviewPayBody extends StatelessWidget {
               }
               
               if ((extraState is ExtraServiceError) || (bookingState is BookingError)) {
-                return Center(child: Text('Error: ${(extraState as ExtraServiceError?)?.message ?? (bookingState as BookingError?)?.message}'));
+                String errorMessage = '';
+                if (extraState is ExtraServiceError) {
+                  errorMessage = extraState.message;
+                } else if (bookingState is BookingError) {
+                  errorMessage = bookingState.message;
+                }
+                return Center(child: Text('Error: $errorMessage'));
               }
               
               if (extraState is ExtraServiceLoaded) {

@@ -3,21 +3,178 @@ from app.schemas.airport import AirportResponse, AirportListResponse
 from app.core.rate_limiter import limiter
 from app.core.cache import get_cached_airport_info, cache_airport_info
 from app.core.rate_limit_config import AIRPORTS_RATE_LIMIT
+from app.core.aviationstack_client import search_airports, get_airport_details
+from app.models.airport import Airport
+from app.database.database import get_db
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 
 @router.get("/", response_model=AirportListResponse)
 @limiter.limit(AIRPORTS_RATE_LIMIT)
-def list_airports(request: Request, skip: int = 0, limit: int = 100):
+def list_airports(
+    request: Request, 
+    query: str = Query("", description="Search query for airports"),
+    skip: int = 0, 
+    limit: int = 100,
+    db: Session = Depends(get_db)
+):
     """
-    List airports with pagination.
+    List airports with pagination and search capability.
     """
-    # In a real implementation, this would query the database
-    return AirportListResponse(airports=[])
+    try:
+        # Try to get from AviationStack API
+        aviationstack_airports = search_airports(query=query, limit=limit)
+        
+        # Convert AviationStack format to our format
+        airports = []
+        for i, airport_data in enumerate(aviationstack_airports):
+            if i < skip:
+                continue
+            if i >= skip + limit:
+                break
+                
+            # Convert AviationStack fields to our schema
+            airport_response = AirportResponse(
+                id=str(i + 1),  # Generate a simple ID
+                iata=airport_data.get("iata_code", ""),
+                icao=airport_data.get("icao_code"),
+                name=airport_data.get("airport_name", ""),
+                city=airport_data.get("city", ""),
+                country=airport_data.get("country_name", ""),
+                lat=float(airport_data.get("latitude", 0.0)),
+                lon=float(airport_data.get("longitude", 0.0))
+            )
+            airports.append(airport_response)
+        
+        return AirportListResponse(airports=airports)
+        
+    except Exception as e:
+        print(f"Error fetching airports: {e}")
+        # Fallback to sample data if AviationStack fails
+        SAMPLE_AIRPORTS = [
+            {
+                "id": "1",
+                "iata": "JFK",
+                "icao": "KJFK",
+                "name": "John F Kennedy International Airport",
+                "city": "New York",
+                "country": "USA",
+                "lat": 40.6397,
+                "lon": -73.7789
+            },
+            {
+                "id": "2",
+                "iata": "LAX",
+                "icao": "KLAX",
+                "name": "Los Angeles International Airport",
+                "city": "Los Angeles",
+                "country": "USA",
+                "lat": 33.9416,
+                "lon": -118.4085
+            },
+            {
+                "id": "3",
+                "iata": "LHR",
+                "icao": "EGLL",
+                "name": "London Heathrow Airport",
+                "city": "London",
+                "country": "UK",
+                "lat": 51.4700,
+                "lon": -0.4543
+            },
+            {
+                "id": "4",
+                "iata": "CDG",
+                "icao": "LFPG",
+                "name": "Charles de Gaulle Airport",
+                "city": "Paris",
+                "country": "France",
+                "lat": 49.0097,
+                "lon": 2.5479
+            },
+            {
+                "id": "5",
+                "iata": "DXB",
+                "icao": "OMDB",
+                "name": "Dubai International Airport",
+                "city": "Dubai",
+                "country": "UAE",
+                "lat": 25.2532,
+                "lon": 55.3657
+            },
+            {
+                "id": "6",
+                "iata": "SIN",
+                "icao": "WSSS",
+                "name": "Singapore Changi Airport",
+                "city": "Singapore",
+                "country": "Singapore",
+                "lat": 1.3644,
+                "lon": 103.9915
+            },
+            {
+                "id": "7",
+                "iata": "SYD",
+                "icao": "YSSY",
+                "name": "Sydney Kingsford Smith Airport",
+                "city": "Sydney",
+                "country": "Australia",
+                "lat": -33.9399,
+                "lon": 151.1753
+            },
+            {
+                "id": "8",
+                "iata": "HND",
+                "icao": "RJTT",
+                "name": "Haneda Airport",
+                "city": "Tokyo",
+                "country": "Japan",
+                "lat": 35.5494,
+                "lon": 139.7798
+            },
+            {
+                "id": "9",
+                "iata": "PEK",
+                "icao": "ZBAA",
+                "name": "Beijing Capital International Airport",
+                "city": "Beijing",
+                "country": "China",
+                "lat": 40.0724,
+                "lon": 116.5972
+            },
+            {
+                "id": "10",
+                "iata": "FRA",
+                "icao": "EDDF",
+                "name": "Frankfurt Airport",
+                "city": "Frankfurt",
+                "country": "Germany",
+                "lat": 50.0333,
+                "lon": 8.5705
+            }
+        ]
+        
+        # Filter by query if provided
+        if query:
+            filtered_airports = []
+            query_lower = query.lower()
+            for airport in SAMPLE_AIRPORTS:
+                if (query_lower in airport["iata"].lower() or
+                    query_lower in airport["name"].lower() or
+                    query_lower in airport["city"].lower() or
+                    query_lower in airport["country"].lower()):
+                    filtered_airports.append(airport)
+            SAMPLE_AIRPORTS = filtered_airports
+        
+        # Apply pagination
+        paginated_airports = SAMPLE_AIRPORTS[skip:skip+limit] if skip < len(SAMPLE_AIRPORTS) else []
+        
+        return AirportListResponse(airports=[AirportResponse(**airport) for airport in paginated_airports])
 
 @router.get("/{iata}", response_model=AirportResponse)
 @limiter.limit(AIRPORTS_RATE_LIMIT)
-def get_airport(iata: str, request: Request):
+def get_airport(iata: str, request: Request, db: Session = Depends(get_db)):
     """
     Get details for a specific airport.
     """
@@ -26,21 +183,155 @@ def get_airport(iata: str, request: Request):
     if cached_airport:
         return cached_airport
     
-    # In a real implementation, this would fetch from database
-    airport_data = AirportResponse(
-        id="airport_id",
-        iata=iata,
-        name="Airport Name",
-        city="City",
-        country="Country",
-        lat=0.0,
-        lon=0.0
-    )
+    try:
+        # Try to get from AviationStack API
+        airport_data = get_airport_details(iata)
+        if airport_data:
+            # Convert AviationStack format to our format
+            airport_response = AirportResponse(
+                id=iata,  # Use IATA code as ID
+                iata=airport_data.get("iata_code", ""),
+                icao=airport_data.get("icao_code"),
+                name=airport_data.get("airport_name", ""),
+                city=airport_data.get("city", ""),
+                country=airport_data.get("country_name", ""),
+                lat=float(airport_data.get("latitude", 0.0)),
+                lon=float(airport_data.get("longitude", 0.0))
+            )
+            
+            # Cache the result
+            cache_airport_info(iata, airport_response, ttl=86400)  # Cache for 24 hours
+            return airport_response
+    except Exception as e:
+        print(f"Error fetching airport from AviationStack: {e}")
+    
+    # Fallback to sample data if AviationStack fails
+    SAMPLE_AIRPORTS = [
+        {
+            "id": "1",
+            "iata": "JFK",
+            "icao": "KJFK",
+            "name": "John F Kennedy International Airport",
+            "city": "New York",
+            "country": "USA",
+            "lat": 40.6397,
+            "lon": -73.7789
+        },
+        {
+            "id": "2",
+            "iata": "LAX",
+            "icao": "KLAX",
+            "name": "Los Angeles International Airport",
+            "city": "Los Angeles",
+            "country": "USA",
+            "lat": 33.9416,
+            "lon": -118.4085
+        },
+        {
+            "id": "3",
+            "iata": "LHR",
+            "icao": "EGLL",
+            "name": "London Heathrow Airport",
+            "city": "London",
+            "country": "UK",
+            "lat": 51.4700,
+            "lon": -0.4543
+        },
+        {
+            "id": "4",
+            "iata": "CDG",
+            "icao": "LFPG",
+            "name": "Charles de Gaulle Airport",
+            "city": "Paris",
+            "country": "France",
+            "lat": 49.0097,
+            "lon": 2.5479
+        },
+        {
+            "id": "5",
+            "iata": "DXB",
+            "icao": "OMDB",
+            "name": "Dubai International Airport",
+            "city": "Dubai",
+            "country": "UAE",
+            "lat": 25.2532,
+            "lon": 55.3657
+        },
+        {
+            "id": "6",
+            "iata": "SIN",
+            "icao": "WSSS",
+            "name": "Singapore Changi Airport",
+            "city": "Singapore",
+            "country": "Singapore",
+            "lat": 1.3644,
+            "lon": 103.9915
+        },
+        {
+            "id": "7",
+            "iata": "SYD",
+            "icao": "YSSY",
+            "name": "Sydney Kingsford Smith Airport",
+            "city": "Sydney",
+            "country": "Australia",
+            "lat": -33.9399,
+            "lon": 151.1753
+        },
+        {
+            "id": "8",
+            "iata": "HND",
+            "icao": "RJTT",
+            "name": "Haneda Airport",
+            "city": "Tokyo",
+            "country": "Japan",
+            "lat": 35.5494,
+            "lon": 139.7798
+        },
+        {
+            "id": "9",
+            "iata": "PEK",
+            "icao": "ZBAA",
+            "name": "Beijing Capital International Airport",
+            "city": "Beijing",
+            "country": "China",
+            "lat": 40.0724,
+            "lon": 116.5972
+        },
+        {
+            "id": "10",
+            "iata": "FRA",
+            "icao": "EDDF",
+            "name": "Frankfurt Airport",
+            "city": "Frankfurt",
+            "country": "Germany",
+            "lat": 50.0333,
+            "lon": 8.5705
+        }
+    ]
+    
+    # Find airport in sample data
+    airport_response = None
+    for airport in SAMPLE_AIRPORTS:
+        if airport["iata"].upper() == iata.upper():
+            airport_response = AirportResponse(**airport)
+            break
+    
+    if airport_response is None:
+        # In a real implementation, this would fetch from database
+        airport_response = AirportResponse(
+            id="airport_id",
+            iata=iata,
+            name="Airport Name",
+            city="City",
+            country="Country",
+            lat=0.0,
+            lon=0.0
+        )
     
     # Cache the result
-    cache_airport_info(iata, airport_data, ttl=86400)  # Cache for 24 hours
+    cache_airport_info(iata, airport_response, ttl=86400)  # Cache for 24 hours
     
-    return airport_data
+    return airport_response
 
 @router.post("/sync")
 def sync_airports():

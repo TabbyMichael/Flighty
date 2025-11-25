@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: flightdb
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"  # Map to 5433 to avoid conflicts
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - flight_network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"  # Map to 6380 to avoid conflicts
+    networks:
+      - flight_network
+
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/flightdb
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - AVIATIONSTACK_KEY=${AVIATIONSTACK_KEY}
+      - OPENSKY_USER=${OPENSKY_USER}
+      - OPENSKY_PASS=${OPENSKY_PASS}
+      - JWT_SECRET=${JWT_SECRET:-your_jwt_secret_key}
+      - SECRET_KEY=${SECRET_KEY:-your_secret_key}
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - flight_network
+
+networks:
+  flight_network:
+    driver: bridge
+
+volumes:
+  postgres_data:

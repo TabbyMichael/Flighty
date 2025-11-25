@@ -18,6 +18,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<LoginRequested>(_onLoginRequested);
     on<SignupRequested>(_onSignupRequested);
     on<RefreshTokenRequested>(_onRefreshTokenRequested);
+    on<LoadUserProfile>(_onLoadUserProfile);
   }
 
   Future<void> _onAppStarted(AppStarted event, Emitter<AuthState> emit) async {
@@ -25,7 +26,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final token = prefs.getString('token');
     
     if (token != null) {
-      emit(Authenticated(token: token));
+      // Try to load user profile
+      try {
+        final user = await _apiService.getUserProfile(token);
+        emit(Authenticated(token: token, user: user));
+      } catch (e) {
+        // If we can't load the user profile, still authenticate
+        emit(Authenticated(token: token, user: null));
+      }
     } else {
       emit(Unauthenticated());
     }
@@ -34,7 +42,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   Future<void> _onLoggedIn(LoggedIn event, Emitter<AuthState> emit) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('token', event.token);
-    emit(Authenticated(token: event.token));
+    
+    // Try to load user profile
+    try {
+      final user = await _apiService.getUserProfile(event.token);
+      emit(Authenticated(token: event.token, user: user));
+    } catch (e) {
+      // If we can't load the user profile, still authenticate
+      emit(Authenticated(token: event.token, user: null));
+    }
   }
 
   Future<void> _onLoggedOut(LoggedOut event, Emitter<AuthState> emit) async {
@@ -73,5 +89,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   Future<void> _onRefreshTokenRequested(RefreshTokenRequested event, Emitter<AuthState> emit) async {
     // Implement token refresh logic if needed
     emit(state); // For now, just keep the current state
+  }
+  
+  Future<void> _onLoadUserProfile(LoadUserProfile event, Emitter<AuthState> emit) async {
+    if (state is Authenticated) {
+      final authenticatedState = state as Authenticated;
+      try {
+        final user = await _apiService.getUserProfile(authenticatedState.token);
+        emit(Authenticated(token: authenticatedState.token, user: user));
+      } catch (e) {
+        // If we can't load the user profile, keep the current state
+        emit(authenticatedState);
+      }
+    }
   }
 }

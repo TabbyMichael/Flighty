@@ -6,6 +6,7 @@ import '../blocs/flight/flight_bloc.dart';
 import '../blocs/flight/flight_event.dart';
 import 'home_screen.dart';
 import '../services/haptics_service.dart';
+import '../widgets/airport_autocomplete_field.dart';
 
 class SearchFormScreen extends StatefulWidget {
   const SearchFormScreen({super.key});
@@ -49,6 +50,36 @@ class _SearchFormScreenState extends State<SearchFormScreen> {
   }
 
   void _search() async {
+    // Validate that origin and destination are not empty
+    if (_origCtrl.text.trim().isEmpty || _destCtrl.text.trim().isEmpty) {
+      // Show validation error
+      if (mounted) {
+        _hapticsService.error();
+        
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: const Text('Validation Error'),
+              content: const Text('Please enter both origin and destination airports.'),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                  },
+                  child: const Text('OK'),
+                ),
+              ],
+            );
+          },
+        );
+      }
+      return;
+    }
+    
+    // If departure date is not selected, use today's date
+    final departureDate = _depDate ?? DateTime.now();
+    
     final flightBloc = context.read<FlightBloc>();
     
     // Trigger haptic feedback when search begins
@@ -57,29 +88,25 @@ class _SearchFormScreenState extends State<SearchFormScreen> {
     try {
       // Perform search with form data
       flightBloc.add(SearchFlights(
-        origin: _origCtrl.text.isNotEmpty ? _origCtrl.text : null,
-        destination: _destCtrl.text.isNotEmpty ? _destCtrl.text : null,
-        departureDate: _depDate,
+        origin: _origCtrl.text.trim(),
+        destination: _destCtrl.text.trim(),
+        departureDate: departureDate,
       ));
       
+      // Navigate to home screen immediately to show loading state
       if (mounted) {
-        // Trigger success haptic feedback
-        _hapticsService.success();
-        
-        // Navigate to home screen with loading
-        await NavigationUtils.navigateAndReplaceWithDelay(
-          context: context,
-          page: const HomeScreen(),
-          message: 'Loading search results...',
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
         );
       }
+      
+      // Trigger success haptic feedback
+      _hapticsService.success();
     } catch (e) {
       if (mounted) {
         // Trigger error haptic feedback
         _hapticsService.error();
-        
-        // Go back to the search form
-        Navigator.pop(context);
         
         // Show error dialog
         showDialog(
@@ -142,20 +169,20 @@ class _SearchFormScreenState extends State<SearchFormScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          TextField(
+          AirportAutocompleteField(
             controller: _origCtrl,
-            decoration: const InputDecoration(
-              labelText: 'From',
-              hintText: 'e.g., JFK',
-            ),
+            labelText: 'From',
+            onSelected: (value) {
+              // Optional: Handle selection
+            },
           ),
           const SizedBox(height: 20),
-          TextField(
+          AirportAutocompleteField(
             controller: _destCtrl,
-            decoration: const InputDecoration(
-              labelText: 'To',
-              hintText: 'e.g., LAX',
-            ),
+            labelText: 'To',
+            onSelected: (value) {
+              // Optional: Handle selection
+            },
           ),
           const SizedBox(height: 20),
           Row(

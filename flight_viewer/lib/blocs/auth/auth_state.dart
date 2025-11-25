@@ -6,8 +6,9 @@ class AuthInitial extends AuthState {}
 
 class Authenticated extends AuthState {
   final String token;
+  final User? user; // Add this line
 
-  Authenticated({required this.token});
+  Authenticated({required this.token, this.user}); // Update constructor
 }
 
 class Unauthenticated extends AuthState {}
