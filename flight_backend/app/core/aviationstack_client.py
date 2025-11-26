@@ -4,7 +4,8 @@ from typing import Optional, List, Dict, Any
 from app.config import settings
 from datetime import datetime
 
-AVIATIONSTACK_BASE_URL = "http://api.aviationstack.com/v1"
+# Use HTTPS instead of HTTP to avoid redirects
+AVIATIONSTACK_BASE_URL = "https://api.aviationstack.com/v1"
 
 def search_flights(
     origin: str,
@@ -41,7 +42,8 @@ def search_flights(
         params["airline_iata"] = airline_iata
     
     try:
-        response = requests.get(url, params=params)
+        # Add a timeout to prevent hanging requests
+        response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
         data = response.json()
         
@@ -92,7 +94,8 @@ def search_airports(query: str = "", limit: int = 100) -> List[Dict[str, Any]]:
     }
     
     try:
-        response = requests.get(url, params=params)
+        # Add a timeout to prevent hanging requests
+        response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
         data = response.json()
         
@@ -139,7 +142,8 @@ def get_airport_details(iata_code: str) -> Optional[Dict[str, Any]]:
     }
     
     try:
-        response = requests.get(url, params=params)
+        # Add a timeout to prevent hanging requests
+        response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
         data = response.json()
         

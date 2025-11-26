@@ -7,8 +7,32 @@ from app.core.aviationstack_client import search_airports, get_airport_details
 from app.models.airport import Airport
 from app.database.database import get_db
 from sqlalchemy.orm import Session
+import time
 
 router = APIRouter()
+
+# Add a simple in-memory cache to reduce API calls
+_airport_cache = {}
+_cache_timeout = 300  # 5 minutes
+
+def _is_cache_valid(cache_key):
+    """Check if cache entry is still valid"""
+    if cache_key not in _airport_cache:
+        return False
+    return time.time() - _airport_cache[cache_key]['timestamp'] < _cache_timeout
+
+def _get_from_cache(cache_key):
+    """Get data from cache if valid"""
+    if _is_cache_valid(cache_key):
+        return _airport_cache[cache_key]['data']
+    return None
+
+def _set_cache(cache_key, data):
+    """Set data in cache"""
+    _airport_cache[cache_key] = {
+        'data': data,
+        'timestamp': time.time()
+    }
 
 @router.get("/", response_model=AirportListResponse)
 @limiter.limit(AIRPORTS_RATE_LIMIT)
@@ -22,6 +46,14 @@ def list_airports(
     """
     List airports with pagination and search capability.
     """
+    # Create cache key
+    cache_key = f"airports_{query}_{skip}_{limit}"
+    
+    # Check our simple cache first
+    cached_result = _get_from_cache(cache_key)
+    if cached_result:
+        return cached_result
+    
     try:
         # Try to get from AviationStack API
         aviationstack_airports = search_airports(query=query, limit=limit)
@@ -47,7 +79,9 @@ def list_airports(
             )
             airports.append(airport_response)
         
-        return AirportListResponse(airports=airports)
+        result = AirportListResponse(airports=airports)
+        _set_cache(cache_key, result)
+        return result
         
     except Exception as e:
         print(f"Error fetching airports: {e}")
@@ -170,7 +204,9 @@ def list_airports(
         # Apply pagination
         paginated_airports = SAMPLE_AIRPORTS[skip:skip+limit] if skip < len(SAMPLE_AIRPORTS) else []
         
-        return AirportListResponse(airports=[AirportResponse(**airport) for airport in paginated_airports])
+        result = AirportListResponse(airports=[AirportResponse(**airport) for airport in paginated_airports])
+        _set_cache(cache_key, result)
+        return result
 
 @router.get("/{iata}", response_model=AirportResponse)
 @limiter.limit(AIRPORTS_RATE_LIMIT)
@@ -178,9 +214,18 @@ def get_airport(iata: str, request: Request, db: Session = Depends(get_db)):
     """
     Get details for a specific airport.
     """
-    # Check cache first
+    # Create cache key
+    cache_key = f"airport_{iata}"
+    
+    # Check our simple cache first
+    cached_result = _get_from_cache(cache_key)
+    if cached_result:
+        return cached_result
+    
+    # Check Redis cache
     cached_airport = get_cached_airport_info(iata)
     if cached_airport:
+        _set_cache(cache_key, cached_airport)
         return cached_airport
     
     try:
@@ -201,6 +246,7 @@ def get_airport(iata: str, request: Request, db: Session = Depends(get_db)):
             
             # Cache the result
             cache_airport_info(iata, airport_response, ttl=86400)  # Cache for 24 hours
+            _set_cache(cache_key, airport_response)
             return airport_response
     except Exception as e:
         print(f"Error fetching airport from AviationStack: {e}")
@@ -330,6 +376,7 @@ def get_airport(iata: str, request: Request, db: Session = Depends(get_db)):
     
     # Cache the result
     cache_airport_info(iata, airport_response, ttl=86400)  # Cache for 24 hours
+    _set_cache(cache_key, airport_response)
     
     return airport_response
 

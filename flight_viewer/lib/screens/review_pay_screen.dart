@@ -110,10 +110,12 @@ class _ReviewPayBody extends StatelessWidget {
             listener: (context, bookingState) {
               // Handle successful booking creation
               if (bookingState is BookingLoaded && bookingState.bookings.isNotEmpty) {
-                // Navigate to MainTabScreen after successful booking
+                // Navigate to MainTabScreen with "My Bookings" tab selected (index 1)
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (context) => const MainTabScreen()),
+                  MaterialPageRoute(
+                    builder: (context) => MainTabScreen(initialTabIndex: 1),
+                  ),
                   (route) => false,
                 );
                 

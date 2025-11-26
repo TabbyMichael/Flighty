@@ -29,7 +29,7 @@ class ApiService {
 
   Future<List<Flight>> fetchFlights() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/flights'));
+      final response = await http.get(Uri.parse('$baseUrl/flights/'));
       
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
@@ -45,14 +45,13 @@ class ApiService {
     }
   }
 
-  Future<List<Airline>> fetchAirlines() async {
+  Future<List<dynamic>> fetchAirlines() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/airlines'));
+      final response = await http.get(Uri.parse('$baseUrl/airlines/'));
       
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
-        final List<dynamic> airlinesJson = data['airlines'] ?? [];
-        return airlinesJson.map((json) => Airline.fromJson(json)).toList();
+        return data['airlines'] ?? [];
       } else {
         _hapticsService.error();
         throw Exception('Failed to load airlines: ${response.statusCode}');
@@ -334,7 +333,7 @@ class ApiService {
   // Add method to fetch airports
   Future<List<dynamic>> fetchAirports() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/airports'));
+      final response = await http.get(Uri.parse('$baseUrl/airports/'));
       
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
