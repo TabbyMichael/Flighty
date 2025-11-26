@@ -102,55 +102,130 @@ class _AirportAutocompleteFieldState extends State<AirportAutocompleteField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
+    
     return Stack(
       children: [
-        TextField(
-          controller: widget.controller,
-          focusNode: _focusNode,
-          decoration: InputDecoration(
-            labelText: widget.labelText,
-            hintText: 'e.g., JFK, New York',
-            suffixIcon: _isLoading 
-                ? const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : null,
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.labelText,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+                color: isDarkMode ? Colors.white70 : Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: widget.controller,
+              focusNode: _focusNode,
+              decoration: InputDecoration(
+                hintText: 'e.g., JFK, New York',
+                hintStyle: TextStyle(
+                  color: isDarkMode ? Colors.white38 : Colors.black38,
+                ),
+                filled: true,
+                fillColor: isDarkMode ? const Color(0xFF2D2D2D) : Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: isDarkMode ? Colors.grey[600]! : Colors.grey[300]!,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: isDarkMode ? Colors.grey[600]! : Colors.grey[300]!,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.primary,
+                    width: 2,
+                  ),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+                suffixIcon: _isLoading 
+                    ? Padding(
+                        padding: const EdgeInsets.all(12.0),
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ],
         ),
         if (_suggestions.isNotEmpty)
           Positioned(
             left: 0,
             right: 0,
-            top: 60,
+            top: 80,
             child: Material(
-              elevation: 4,
-              borderRadius: BorderRadius.circular(8),
+              elevation: 8,
+              borderRadius: BorderRadius.circular(16),
               child: Container(
-                constraints: const BoxConstraints(maxHeight: 200),
+                constraints: const BoxConstraints(maxHeight: 250),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                  color: isDarkMode ? const Color(0xFF2D2D2D) : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _suggestions.length,
-                  itemBuilder: (context, index) {
-                    final airport = _suggestions[index];
-                    final iata = airport['iata'] as String? ?? '';
-                    final name = airport['name'] as String? ?? '';
-                    final city = airport['city'] as String? ?? '';
-                    final country = airport['country'] as String? ?? '';
-                    
-                    return ListTile(
-                      title: Text(iata, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('$name, $city, $country'),
-                      onTap: () => _selectSuggestion(airport),
-                    );
-                  },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _suggestions.length,
+                    itemBuilder: (context, index) {
+                      final airport = _suggestions[index];
+                      final iata = airport['iata'] as String? ?? '';
+                      final name = airport['name'] as String? ?? '';
+                      final city = airport['city'] as String? ?? '';
+                      final country = airport['country'] as String? ?? '';
+                      
+                      return ListTile(
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Icon(
+                            Icons.flight,
+                            color: theme.colorScheme.primary,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          iata, 
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text('$name, $city, $country'),
+                        onTap: () => _selectSuggestion(airport),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

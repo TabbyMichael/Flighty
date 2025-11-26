@@ -193,13 +193,15 @@ class _ServiceList extends StatelessWidget {
   }
 
   Widget _buildFlightInfoHeader(BuildContext context, Flight flight) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
     return Card(
       margin: const EdgeInsets.all(16),
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
+          color: isDarkMode ? Colors.grey.shade700 : Theme.of(context).dividerColor.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -210,9 +212,10 @@ class _ServiceList extends StatelessWidget {
           children: [
             Text(
               '${flight.airlineCode} ${flight.flightNumber}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
+                color: isDarkMode ? Colors.white : Colors.black,
               ),
             ),
             const SizedBox(height: 8),
@@ -224,19 +227,26 @@ class _ServiceList extends StatelessWidget {
                   children: [
                     Text(
                       '${flight.departureAirport} → ${flight.arrivalAirport}',
-                      style: const TextStyle(fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: isDarkMode ? Colors.white : Colors.black,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${_formatTime(flight.departureTime)} - ${_formatTime(flight.arrivalTime)}',
                       style: TextStyle(
-                        color: Theme.of(context).hintColor,
+                        color: isDarkMode ? Colors.grey.shade400 : Theme.of(context).hintColor,
                         fontSize: 13,
                       ),
                     ),
                   ],
                 ),
-                const Icon(Icons.flight_takeoff, size: 24, color: Color(0xFF1E88E5)),
+                Icon(
+                  Icons.flight_takeoff, 
+                  size: 24, 
+                  color: isDarkMode ? const Color(0xFF90CAF9) : const Color(0xFF1E88E5),
+                ),
               ],
             ),
           ],
@@ -263,6 +273,7 @@ class _ServiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final qty = servicesState.quantityFor(service.id);
     final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
     
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -270,7 +281,7 @@ class _ServiceCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: theme.dividerColor.withValues(alpha: 0.2),
+          color: isDarkMode ? Colors.grey.shade700 : theme.dividerColor.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -287,7 +298,9 @@ class _ServiceCard extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: isDarkMode 
+                        ? const Color(0xFF1E88E5).withValues(alpha: 0.2)
+                        : const Color(0xFFE3F2FD),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -304,16 +317,17 @@ class _ServiceCard extends StatelessWidget {
                     children: [
                       Text(
                         service.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
+                          color: isDarkMode ? Colors.white : Colors.black,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         service.description,
                         style: TextStyle(
-                          color: theme.hintColor,
+                          color: isDarkMode ? Colors.grey.shade400 : theme.hintColor,
                           fontSize: 13,
                         ),
                       ),
@@ -329,16 +343,18 @@ class _ServiceCard extends StatelessWidget {
               children: [
                 Text(
                   '\$${service.price.toStringAsFixed(2)} each',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E88E5),
+                    color: const Color(0xFF1E88E5),
                   ),
                 ),
                 // Quantity selector
                 Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(
+                      color: isDarkMode ? Colors.grey.shade700 : Colors.grey.shade200,
+                    ),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -350,14 +366,20 @@ class _ServiceCard extends StatelessWidget {
                             : null,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        color: qty > service.minQuantity ? Colors.black87 : Colors.grey[400],
+                        color: qty > service.minQuantity 
+                            ? (isDarkMode ? Colors.white : Colors.black87) 
+                            : (isDarkMode ? Colors.grey.shade600 : Colors.grey[400]),
                       ),
                       SizedBox(
                         width: 32,
                         child: Text(
                           '$qty',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                            fontSize: 16, 
+                            fontWeight: FontWeight.w500,
+                            color: isDarkMode ? Colors.white : Colors.black,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -367,7 +389,9 @@ class _ServiceCard extends StatelessWidget {
                             : null,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        color: qty < service.maxQuantity ? const Color(0xFF1E88E5) : Colors.grey[400],
+                        color: qty < service.maxQuantity 
+                            ? const Color(0xFF1E88E5) 
+                            : (isDarkMode ? Colors.grey.shade600 : Colors.grey[400]),
                       ),
                     ],
                   ),

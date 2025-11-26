@@ -132,43 +132,94 @@ class _SearchFormScreenState extends State<SearchFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
+    
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          // Header section with improved styling
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDarkMode ? theme.colorScheme.primary.withValues(alpha: 0.1) : theme.colorScheme.primary.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Search Flights', 
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Find the best flights for your journey', 
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: isDarkMode ? Colors.white70 : Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.flight_takeoff,
+                  color: theme.colorScheme.primary,
+                  size: 32,
+                ),
+              ],
+            ),
+          ),
+          
+          const SizedBox(height: 24),
+          
+          // Trip type selection with improved styling
+          Card(
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  Text('Search Flights', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('Find the best flights for your journey', style: Theme.of(context).textTheme.bodyMedium),
+                  _buildTripTypeOption(
+                    context,
+                    TripType.roundTrip,
+                    Icons.sync_alt,
+                    'Round Trip',
+                  ),
+                  Container(
+                    height: 40,
+                    width: 1,
+                    color: isDarkMode ? Colors.grey[600] : Colors.grey[300],
+                  ),
+                  _buildTripTypeOption(
+                    context,
+                    TripType.oneWay,
+                    Icons.arrow_forward,
+                    'One Way',
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Radio<TripType>(
-                value: TripType.roundTrip,
-                groupValue: _tripType,
-                onChanged: (v) => setState(() => _tripType = v!),
-              ),
-              const Text('Round Trip'),
-              const SizedBox(width: 16),
-              Radio<TripType>(
-                value: TripType.oneWay,
-                groupValue: _tripType,
-                onChanged: (v) => setState(() => _tripType = v!),
-              ),
-              const Text('One Way'),
-            ],
-          ),
-          const SizedBox(height: 20),
+          
+          const SizedBox(height: 24),
+          
+          // Origin and Destination fields
+          _buildSectionTitle(context, 'Route'),
+          const SizedBox(height: 12),
           AirportAutocompleteField(
             controller: _origCtrl,
             labelText: 'From',
@@ -176,7 +227,7 @@ class _SearchFormScreenState extends State<SearchFormScreen> {
               // Optional: Handle selection
             },
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           AirportAutocompleteField(
             controller: _destCtrl,
             labelText: 'To',
@@ -184,55 +235,197 @@ class _SearchFormScreenState extends State<SearchFormScreen> {
               // Optional: Handle selection
             },
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => _pickDate(isDeparture: true),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Departure Date',
-                    ),
-                    child: Text(_depDate == null ? 'Select date' : DateFormat.yMMMd().format(_depDate!)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              if (_tripType == TripType.roundTrip)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _pickDate(isDeparture: false),
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Return Date',
-                      ),
-                      child: Text(_retDate == null ? 'Select date' : DateFormat.yMMMd().format(_retDate!)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          DropdownButtonFormField<int>(
-            value: _passengers,
-            decoration: const InputDecoration(labelText: 'Passengers'),
-            items: List.generate(6, (i) => i + 1)
-                .map((n) => DropdownMenuItem(value: n, child: Text('$n Passenger${n > 1 ? 's' : ''}')))
-                .toList(),
-            onChanged: (v) => setState(() => _passengers = v!),
-          ),
+          
           const SizedBox(height: 24),
+          
+          // Date selection
+          _buildSectionTitle(context, 'Dates'),
+          const SizedBox(height: 12),
+          Card(
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => _pickDate(isDeparture: true),
+                          child: _buildDateSelector(
+                            context,
+                            'Departure',
+                            _depDate,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      if (_tripType == TripType.roundTrip)
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => _pickDate(isDeparture: false),
+                            child: _buildDateSelector(
+                              context,
+                              'Return',
+                              _retDate,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          
+          const SizedBox(height: 24),
+          
+          // Passengers selection
+          _buildSectionTitle(context, 'Passengers'),
+          const SizedBox(height: 12),
+          Card(
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: DropdownButtonFormField<int>(
+                value: _passengers,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                items: List.generate(6, (i) => i + 1)
+                    .map((n) => DropdownMenuItem(
+                      value: n, 
+                      child: Text('$n Passenger${n > 1 ? 's' : ''}')
+                    ))
+                    .toList(),
+                onChanged: (v) => setState(() => _passengers = v!),
+              ),
+            ),
+          ),
+          
+          const SizedBox(height: 32),
+          
+          // Search button with enhanced styling
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: _search,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 2,
+              ),
               icon: const Icon(Icons.search),
-              label: const Text('Search Flights'),
+              label: const Text(
+                'Search Flights',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+  
+  // Helper method to build trip type options
+  Widget _buildTripTypeOption(BuildContext context, TripType type, IconData icon, String label) {
+    final isSelected = _tripType == type;
+    final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
+    
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tripType = type),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected 
+                ? theme.colorScheme.primary.withValues(alpha: 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                icon,
+                color: isSelected ? theme.colorScheme.primary : (isDarkMode ? Colors.white70 : Colors.black54),
+                size: 24,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: isSelected ? theme.colorScheme.primary : (isDarkMode ? Colors.white70 : Colors.black54),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  // Helper method to build section titles
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+  
+  // Helper method to build date selectors
+  Widget _buildDateSelector(BuildContext context, String label, DateTime? date) {
+    final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: isDarkMode ? Colors.white70 : Colors.black54,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isDarkMode ? Colors.grey[600]! : Colors.grey[300]!,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                date == null ? 'Select date' : DateFormat.yMMMd().format(date),
+                style: theme.textTheme.bodyLarge,
+              ),
+              Icon(
+                Icons.calendar_today,
+                size: 18,
+                color: isDarkMode ? Colors.white70 : Colors.black54,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

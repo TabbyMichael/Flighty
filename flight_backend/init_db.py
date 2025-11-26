@@ -1,3 +1,8 @@
+import sys
+import os
+# Add the current directory to the path so we can import app modules
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
 from app.database.database import engine, Base
 # Import all models to ensure they are registered with the metadata
 from app.models.user import User

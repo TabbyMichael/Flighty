@@ -132,12 +132,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFlightCard(BuildContext context, flight_model.Flight flight) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
+          color: isDarkMode ? Colors.grey.shade700 : Colors.grey.shade300,
           width: 1,
         ),
       ),
@@ -160,12 +162,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                          color: isDarkMode 
+                              ? Theme.of(context).primaryColor.withValues(alpha: 0.2)
+                              : Theme.of(context).primaryColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
                           Icons.flight_takeoff,
-                          color: Theme.of(context).primaryColor,
+                          color: isDarkMode 
+                              ? Theme.of(context).primaryColor
+                              : Theme.of(context).primaryColor,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -174,16 +180,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Text(
                             '${flight.airlineCode} ${flight.flightNumber}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
+                              color: isDarkMode ? Colors.white : Colors.black,
                             ),
                           ),
                           Text(
                             '${flight.airlineName} • ${flight.cabinClass}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Theme.of(context).hintColor,
+                              color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                             ),
                           ),
                         ],
@@ -195,17 +202,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         '\$${flight.price.toStringAsFixed(0)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF4CAF50),
+                          color: isDarkMode ? Colors.white : Colors.black,
                         ),
                       ),
-                      const Text(
+                      Text(
                         'per person',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey,
+                          color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                         ),
                       ),
                     ],
@@ -222,9 +229,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         DateFormat('HH:mm').format(flight.departureTime),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: isDarkMode ? Colors.white : Colors.black,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -232,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         flight.departureAirport,
                         style: TextStyle(
                           fontSize: 14,
-                          color: Theme.of(context).hintColor,
+                          color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                         ),
                       ),
                     ],
@@ -244,20 +252,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         '${(flight.duration / 60).floor()}h ${flight.duration % 60}m',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Theme.of(context).hintColor,
+                          color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Container(
                         height: 1,
                         width: 80,
-                        color: Colors.grey[300],
+                        color: isDarkMode ? Colors.grey.shade700 : Colors.grey.shade300,
                         child: Row(
                           children: List.generate(10, (index) {
                             return Container(
                               width: 4,
                               height: 1,
-                              color: Colors.white,
+                              color: isDarkMode ? Colors.grey.shade800 : Colors.white,
                               margin: const EdgeInsets.only(right: 4),
                             );
                           }),
@@ -268,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         '${flight.stops} ${flight.stops == 1 ? 'stop' : 'stops'}' , 
                         style: TextStyle(
                           fontSize: 12,
-                          color: Theme.of(context).hintColor,
+                          color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                         ),
                       ),
                     ],
@@ -278,9 +286,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         DateFormat('HH:mm').format(flight.arrivalTime),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: isDarkMode ? Colors.white : Colors.black,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -288,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         flight.arrivalAirport,
                         style: TextStyle(
                           fontSize: 14,
-                          color: Theme.of(context).hintColor,
+                          color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                         ),
                       ),
                     ],
@@ -308,8 +317,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1E88E5), // App's primary blue color
-                    foregroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).primaryColor,
+                    foregroundColor: isDarkMode ? Colors.black : Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

@@ -8,18 +8,21 @@ import '../blocs/booking/booking_event.dart';
 import '../widgets/custom_loader.dart';
 
 class MyBookingsScreen extends StatefulWidget {
-  const MyBookingsScreen({super.key});
+  final String userEmail;
+  
+  const MyBookingsScreen({super.key, this.userEmail = 'user@example.com'});
 
   @override
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
 }
 
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
-  final _emailController = TextEditingController(text: 'user@example.com');
+  late TextEditingController _emailController;
 
   @override
   void initState() {
     super.initState();
+    _emailController = TextEditingController(text: widget.userEmail);
     // Fetch bookings when the screen is first loaded
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchBookings();
@@ -138,7 +141,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   Future<void> _refreshBookings() async {
     final bookingBloc = context.read<BookingBloc>();
-    bookingBloc.add(LoadBookings('user@example.com'));
+    bookingBloc.add(LoadBookings(_emailController.text));
   }
 
   @override
@@ -229,8 +232,8 @@ class _BookingCard extends StatelessWidget {
             Text(
               'Booked on ${_formatDate(booking.createdAt)}',
               style: const TextStyle(
-                fontSize: 12,
                 color: Colors.grey,
+                fontSize: 12,
               ),
             ),
           ],

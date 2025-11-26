@@ -125,11 +125,14 @@ class FlightDetailScreen extends StatelessWidget {
 
   Widget _buildFlightHeader(BuildContext context) {
     final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
     
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.05),
+        color: isDarkMode 
+            ? theme.colorScheme.primary.withValues(alpha: 0.1)
+            : theme.colorScheme.primary.withValues(alpha: 0.05),
         borderRadius: const BorderRadius.only(
           bottomLeft: Radius.circular(20),
           bottomRight: Radius.circular(20),
@@ -147,16 +150,17 @@ class FlightDetailScreen extends StatelessWidget {
                 children: [
                   Text(
                     '${flight.airlineName} (${flight.airlineCode})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
+                      color: isDarkMode ? Colors.white : Colors.black,
                     ),
                   ),
                   Text(
                     'Flight ${flight.flightNumber} • ${flight.cabinClass.isNotEmpty ? flight.cabinClass : 'Economy'}' ,
                     style: TextStyle(
                       fontSize: 12,
-                      color: theme.hintColor,
+                      color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
                     ),
                   ),
                 ],
@@ -165,7 +169,9 @@ class FlightDetailScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E88E5).withValues(alpha: 0.1),
+                  color: isDarkMode 
+                      ? const Color(0xFF1E88E5).withValues(alpha: 0.2)
+                      : const Color(0xFF1E88E5).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -192,9 +198,10 @@ class FlightDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       _formatTime(flight.departureTime),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
+                        color: isDarkMode ? Colors.white : Colors.black,
                       ),
                     ),
                     const SizedBox(height: 4),
